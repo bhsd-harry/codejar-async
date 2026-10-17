@@ -1,6 +1,6 @@
 import {browser, extend} from '@bhsd/code-standard';
 
-export default extend(
+const config = extend(
 	browser,
 	{
 		files: ['**/*.ts'],
@@ -60,6 +60,7 @@ export default extend(
 			'unicorn/no-immediate-mutation': 0,
 			'unicorn/no-lonely-if': 0,
 			'unicorn/no-negated-condition': 0,
+			'unicorn/no-unnecessary-parameters': 0,
 			'unicorn/no-unnecessary-splice': 0,
 			'unicorn/prefer-code-point': 0,
 			'unicorn/prefer-combined-guards': 0,
@@ -96,3 +97,5 @@ export default extend(
 		},
 	},
 );
+
+export default config;
