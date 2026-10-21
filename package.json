@@ -13,7 +13,6 @@
 		"dist/codejar.*"
 	],
 	"scripts": {
-		"ls": "npm i --package-lock-only && npm ls --package-lock-only -a --omit=dev",
 		"lint:ts": "tsc --noEmit && eslint --cache .",
 		"lint:css": "stylelint --cache *.css",
 		"lint:md": "myMarkdownlint",
@@ -29,7 +28,7 @@
 		"http-server": "^14.1.1",
 		"stylelint": "^17.16.0",
 		"typescript": "^6.0.3",
-		"wikiparser-node": "^1.48.0"
+		"wikiparser-node": "^1.48.1"
 	},
 	"license": "MIT",
 	"repository": {
