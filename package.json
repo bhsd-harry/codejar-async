@@ -13,19 +13,22 @@
 		"dist/codejar.*"
 	],
 	"scripts": {
-		"lint:ts": "tsc --noEmit && eslint --cache .",
+		"lint:ts": "tsc --noEmit && oxlint && eslint --cache .",
 		"lint:css": "stylelint --cache *.css",
 		"lint:md": "myMarkdownlint",
 		"lint": "npm run lint:ts && npm run lint:css && npm run lint:md",
+		"migrate": "oxlint-migrate",
 		"build": "rm -rf dist/; tsc && eslint --no-config-lookup -c eslint.dist.js --no-inline-config dist/*.js",
 		"server": "npm run test:end; http-server .. -c-1 --cors -s &",
 		"test:end": "pkill -x http-server",
 		"test": "echo 'This package has no tests.'"
 	},
 	"devDependencies": {
-		"@bhsd/code-standard": "^5.0.0",
-		"eslint": "^10.13.0",
+		"@bhsd/code-standard": "^5.1.0",
+		"@oxlint/migrate": "^1.89.0",
+		"eslint": "^10.14.0",
 		"http-server": "^14.1.1",
+		"oxlint": "^1.89.0",
 		"stylelint": "^17.16.0",
 		"typescript": "^6.0.3",
 		"wikiparser-node": "^1.48.1"

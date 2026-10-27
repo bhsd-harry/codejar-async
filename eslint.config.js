@@ -1,6 +1,6 @@
-import {browser, extend} from '@bhsd/code-standard';
+import {browser, extend, getOxlintConfig} from '@bhsd/code-standard';
 
-const config = extend(
+const config = getOxlintConfig(extend(
 	browser,
 	{
 		files: ['**/*.ts'],
@@ -96,6 +96,6 @@ const config = extend(
 			'@typescript-eslint/prefer-destructuring': 0,
 		},
 	},
-);
+));
 
 export default config;
