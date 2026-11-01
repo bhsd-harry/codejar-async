@@ -58,7 +58,7 @@ export function CodeJar(editor, highlight, opt = {}) {
      * - If there is a running highlight, return the result of that highlight
      * - Otherwise start a new highlight
      */
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    // oxlint-disable-next-line @typescript-eslint/no-unused-vars
     const doHighlight = (editor, pos) => {
         if (!running) {
             running = true;
