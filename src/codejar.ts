@@ -1,13 +1,11 @@
-const globalWindow = window
-
-type Options = {
+export type Options = {
   tab: string
   spellcheck: boolean
   catchTab: boolean
   preserveIdent: boolean
   addClosing: boolean
   history: boolean
-  window: Window
+  window: typeof window
   autoclose: {
     open: string
     close: string
@@ -40,7 +38,7 @@ export function CodeJar(
     preserveIdent: true,
     addClosing: true,
     history: true,
-    window: globalWindow,
+    window: globalThis.window,
     autoclose: {
       open: `([{'"`,
       close: `)]}'"`,
@@ -52,12 +50,16 @@ export function CodeJar(
   const document = window.document
 
   const listeners: [string, any][] = []
+  const timeouts = new Set<number>() // pending debounced calls
   const history: HistoryRecord[] = []
   let at = -1
-  let focus = false
+  // The element may already have focus, e.g. with autofocus.
+  let focus =
+    (editor.getRootNode() as Document | ShadowRoot).activeElement === editor
   let onUpdate: (code: string) => void | undefined = () => void 0
   let onHighlight: (e: HTMLElement) => void | undefined = () => void 0
   let prev: string // code content prior keydown event
+  let sentinel = false // an extra trailing newline was added on Enter
 
   editor.setAttribute('contenteditable', 'plaintext-only')
   editor.setAttribute('spellcheck', options.spellcheck ? 'true' : 'false')
@@ -121,11 +123,14 @@ export function CodeJar(
 
   let recording = false
   const shouldRecord = (event: KeyboardEvent): boolean => {
-    return !isUndo(event) && !isRedo(event)
-      && event.key !== 'Meta'
-      && event.key !== 'Control'
-      && event.key !== 'Alt'
-      && !event.key.startsWith('Arrow')
+    return (
+      !isUndo(event) &&
+      !isRedo(event) &&
+      event.key !== 'Meta' &&
+      event.key !== 'Control' &&
+      event.key !== 'Alt' &&
+      !event.key.startsWith('Arrow')
+    )
   }
   const debounceRecordHistory = debounce((event: KeyboardEvent) => {
     if (shouldRecord(event)) {
@@ -134,12 +139,15 @@ export function CodeJar(
     }
   }, 300)
 
-  const on = <K extends keyof HTMLElementEventMap>(type: K, fn: (event: HTMLElementEventMap[K]) => void) => {
+  const on = <K extends keyof HTMLElementEventMap>(
+    type: K,
+    fn: (event: HTMLElementEventMap[K]) => void,
+  ) => {
     listeners.push([type, fn])
     editor.addEventListener(type, fn)
   }
 
-  on('keydown', event => {
+  on('keydown', (event) => {
     if (event.defaultPrevented) return
 
     prev = toString()
@@ -157,31 +165,32 @@ export function CodeJar(
     if (isLegacy && !isCopy(event)) restore(save())
   })
 
-  on('keyup', event => {
+  on('keyup', (event) => {
     if (event.defaultPrevented) return
     if (event.isComposing) return
 
+    if (sentinel) removeSentinel()
     if (prev !== toString()) debounceHighlight()
     debounceRecordHistory(event)
     onUpdate(toString())
   })
 
-  on('focus', _event => {
+  on('focus', (_event) => {
     focus = true
   })
 
-  on('blur', _event => {
+  on('blur', (_event) => {
     focus = false
   })
 
-  on('paste', event => {
+  on('paste', (event) => {
     recordHistory()
     handlePaste(event)
     recordHistory()
     onUpdate(toString())
   })
 
-  on('cut', event => {
+  on('cut', (event) => {
     recordHistory()
     handleCut(event)
     recordHistory()
@@ -190,73 +199,34 @@ export function CodeJar(
 
   function save(): Position {
     const s = getSelection()
-    const pos: Position = { start: 0, end: 0, dir: undefined }
-
-    let { anchorNode, anchorOffset, focusNode, focusOffset } = s
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = s
     if (!anchorNode || !focusNode) throw 'error1'
 
-    // If the anchor and focus are the editor element, return either a full
-    // highlight or a start/end cursor position depending on the selection
-    if (anchorNode === editor && focusNode === editor) {
-      pos.start = (anchorOffset > 0 && editor.textContent) ? editor.textContent.length : 0
-      pos.end = (focusOffset > 0 && editor.textContent) ? editor.textContent.length : 0
-      pos.dir = (focusOffset >= anchorOffset) ? '->' : '<-'
-      return pos
-    }
-
-    // Selection anchor and focus are expected to be text nodes,
-    // so normalize them.
-    if (anchorNode.nodeType === Node.ELEMENT_NODE) {
-      const node = document.createTextNode('')
-      anchorNode.insertBefore(node, anchorNode.childNodes[anchorOffset])
-      anchorNode = node
-      anchorOffset = 0
-    }
-    if (focusNode.nodeType === Node.ELEMENT_NODE) {
-      const node = document.createTextNode('')
-      focusNode.insertBefore(node, focusNode.childNodes[focusOffset])
-      focusNode = node
-      focusOffset = 0
-    }
-
-    visit(editor, el => {
-      if (el === anchorNode && el === focusNode) {
-        pos.start += anchorOffset
-        pos.end += focusOffset
-        pos.dir = anchorOffset <= focusOffset ? '->' : '<-'
-        return 'stop'
-      }
-
-      if (el === anchorNode) {
-        pos.start += anchorOffset
-        if (!pos.dir) {
-          pos.dir = '->'
-        } else {
-          return 'stop'
-        }
-      } else if (el === focusNode) {
-        pos.end += focusOffset
-        if (!pos.dir) {
-          pos.dir = '<-'
-        } else {
-          return 'stop'
-        }
-      }
-
-      if (el.nodeType === Node.TEXT_NODE) {
-        if (pos.dir != '->') pos.start += el.nodeValue!.length
-        if (pos.dir != '<-') pos.end += el.nodeValue!.length
-      }
-    })
-
-    editor.normalize() // collapse empty text nodes
-    return pos
+    const start = textOffset(anchorNode, anchorOffset)
+    const end = textOffset(focusNode, focusOffset)
+    return { start, end, dir: start <= end ? '->' : '<-' }
   }
 
-  function restore(pos: Position) {
+  // Number of characters of code before the given DOM position.
+  function textOffset(node: Node, offset: number): number {
+    if (!editor.contains(node)) {
+      const after =
+        editor.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING
+      return after ? toString().length : 0
+    }
+    const range = document.createRange()
+    range.selectNodeContents(editor)
+    range.setEnd(node, offset)
+    return range.toString().length
+  }
+
+  function restore(position: Position) {
+    const pos = { ...position }
     const s = getSelection()
-    let startNode: Node | undefined, startOffset = 0
-    let endNode: Node | undefined, endOffset = 0
+    let startNode: Node | undefined,
+      startOffset = 0
+    let endNode: Node | undefined,
+      endOffset = 0
 
     if (!pos.dir) pos.dir = '->'
     if (pos.start < 0) pos.start = 0
@@ -271,7 +241,7 @@ export function CodeJar(
 
     let current = 0
 
-    visit(editor, el => {
+    visit(editor, (el) => {
       if (el.nodeType !== Node.TEXT_NODE) return
 
       const len = (el.nodeValue || '').length
@@ -300,7 +270,12 @@ export function CodeJar(
 
     // Flip back the selection
     if (pos.dir == '<-') {
-      [startNode, startOffset, endNode, endOffset] = [endNode, endOffset, startNode, startOffset]
+      ;[startNode, startOffset, endNode, endOffset] = [
+        endNode,
+        endOffset,
+        startNode,
+        startOffset,
+      ]
     }
 
     {
@@ -380,20 +355,45 @@ export function CodeJar(
       preventDefault(event)
       event.stopPropagation()
       if (afterCursor() == '') {
-        insert('\n ')
+        // A trailing newline doesn't render a new line, so the caret would
+        // stay on the previous one. Add a second newline (like Chrome does)
+        // and put the caret between them.
+        insert('\n\n')
         const pos = save()
         pos.start = --pos.end
         restore(pos)
+        sentinel = true
       } else {
         insert('\n')
       }
     }
   }
 
+  // Removes the extra newline added by legacyNewLineFix once the last line
+  // has text, as it no longer needs the newline to render.
+  function removeSentinel() {
+    const code = toString()
+    if (!code.endsWith('\n')) {
+      sentinel = false
+      return
+    }
+    if (!getSelection().isCollapsed) return
+    const pos = save()
+    // Wait until the caret is at the end of a non-empty last line.
+    if (pos.start !== code.length - 1 || code[code.length - 2] === '\n') return
+    restore({ start: code.length - 1, end: code.length })
+    document.execCommand('delete')
+    restore(pos)
+    sentinel = false
+  }
+
   function handleSelfClosingCharacters(event: KeyboardEvent) {
     const open = options.autoclose.open
     const close = options.autoclose.close
-    if (open.includes(event.key)) {
+    // Leave shortcuts like Ctrl+[ alone. Ctrl+Alt is AltGr on Windows,
+    // which some layouts need to type brackets.
+    if (event.metaKey || (event.ctrlKey && !event.altKey)) return
+    if (event.key.length === 1 && open.includes(event.key)) {
       preventDefault(event)
       const pos = save()
       const wrapText = pos.start == pos.end ? '' : getSelection().toString()
@@ -406,30 +406,76 @@ export function CodeJar(
   }
 
   function handleTabCharacters(event: KeyboardEvent) {
-    if (event.key === 'Tab') {
-      preventDefault(event)
-      if (event.shiftKey) {
-        const before = beforeCursor()
-        let [padding, start] = findPadding(before)
-        if (padding.length > 0) {
-          const pos = save()
-          // Remove full length tab or just remaining padding
-          const len = Math.min(options.tab.length, padding.length)
-          restore({ start, end: start + len })
-          document.execCommand('delete')
-          pos.start -= len
-          pos.end -= len
-          restore(pos)
-        }
-      } else {
-        insert(options.tab)
-      }
+    if (event.key !== 'Tab') return
+    preventDefault(event)
+    if (event.shiftKey) {
+      indentLines(false)
+    } else if (getSelection().toString().includes('\n')) {
+      indentLines(true)
+    } else {
+      insert(options.tab)
     }
+  }
+
+  // Indents or outdents every line touched by the selection.
+  function indentLines(indent: boolean) {
+    const code = toString()
+    const pos = save()
+    const from = Math.min(pos.start, pos.end)
+    let to = Math.max(pos.start, pos.end)
+    // A selection ending at the very start of a line doesn't include it.
+    if (to > from && code[to - 1] === '\n') to--
+
+    const blockStart = code.lastIndexOf('\n', from - 1) + 1
+    let blockEnd = code.indexOf('\n', to)
+    if (blockEnd < 0) blockEnd = code.length
+
+    const lines = code.slice(blockStart, blockEnd).split('\n')
+    // Characters added (positive) or removed (negative) at each line start.
+    const deltas = lines.map((line) =>
+      indent
+        ? options.tab.length
+        // eslint-disable-next-line @stylistic/list-style
+        : -Math.min(options.tab.length, /^[ \t]*/.exec(line)![0].length),
+    )
+    if (deltas.every((d) => d === 0)) return
+
+    const block = lines
+      .map((line, i) => (indent ? options.tab + line : line.slice(-deltas[i])))
+      .join('\n')
+
+    // Moves a position by the change in its own line and all lines above.
+    const move = (p: number) => {
+      let lineStart = blockStart
+      let shift = 0
+      for (let i = 0; i < lines.length; i++) {
+        const lineEnd = lineStart + lines[i].length
+        if (p <= lineEnd) {
+          const column = p - lineStart
+          if (indent) return p + shift + (column > 0 ? deltas[i] : 0)
+          return p + shift - Math.min(column, -deltas[i])
+        }
+        shift += deltas[i]
+        lineStart = lineEnd + 1
+      }
+      return p + shift
+    }
+
+    restore({ start: blockStart, end: blockEnd })
+    insert(block)
+    // Keep the caret and selection on the same code; a selection that
+    // starts at a line start stays there so the whole line remains selected.
+    restore({ start: move(pos.start), end: move(pos.end), dir: pos.dir })
   }
 
   function handleUndoRedo(event: KeyboardEvent) {
     if (isUndo(event)) {
       preventDefault(event)
+      // Save keystrokes that haven't been recorded yet, so they can be redone.
+      if (recording) {
+        recordHistory()
+        recording = false
+      }
       at--
       const record = history[at]
       if (record) {
@@ -459,9 +505,12 @@ export function CodeJar(
 
     const lastRecord = history[at]
     if (lastRecord) {
-      if (lastRecord.html === html
-        && lastRecord.pos.start === pos.start
-        && lastRecord.pos.end === pos.end) return
+      if (
+        lastRecord.html === html &&
+        lastRecord.pos.start === pos.start &&
+        lastRecord.pos.end === pos.end
+      )
+        return
     }
 
     if (lastRecord?.text !== text)
@@ -480,13 +529,17 @@ export function CodeJar(
     if (event.defaultPrevented) return
     preventDefault(event)
     const originalEvent = (event as any).originalEvent ?? event
-    const text = originalEvent.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n')
+    const text = originalEvent.clipboardData
+      .getData('text/plain')
+      .replace(/\r\n?/g, '\n')
     insert(text)
     doHighlight(editor)
   }
 
   function handleCut(event: ClipboardEvent) {
+    if (event.defaultPrevented) return
     const selection = getSelection()
+    if (selection.isCollapsed) return // nothing to cut
     const originalEvent = (event as any).originalEvent ?? event
     originalEvent.clipboardData.setData('text/plain', selection.toString())
     document.execCommand('delete')
@@ -494,7 +547,10 @@ export function CodeJar(
     preventDefault(event)
   }
 
-  function visit(editor: HTMLElement, visitor: (el: Node) => 'stop' | undefined) {
+  function visit(
+    editor: HTMLElement,
+    visitor: (el: Node) => 'stop' | undefined,
+  ) {
     const queue: Node[] = []
     if (editor.firstChild) queue.push(editor.firstChild)
     let el = queue.pop()
@@ -525,7 +581,9 @@ export function CodeJar(
   function getKeyCode(event: KeyboardEvent): string | undefined {
     let key = event.key || event.keyCode || event.which
     if (!key) return undefined
-    return (typeof key === 'string' ? key : String.fromCharCode(key)).toUpperCase()
+    return (
+      typeof key === 'string' ? key : String.fromCharCode(key)
+    ).toUpperCase()
   }
 
   function insert(text: string) {
@@ -541,8 +599,13 @@ export function CodeJar(
   function debounce(cb: any, wait: number) {
     let timeout = 0
     return (...args: any) => {
-      clearTimeout(timeout)
-      timeout = window.setTimeout(() => cb(...args), wait)
+      window.clearTimeout(timeout)
+      timeouts.delete(timeout)
+      timeout = window.setTimeout(() => {
+        timeouts.delete(timeout)
+        cb(...args)
+      }, wait)
+      timeouts.add(timeout)
     }
   }
 
@@ -573,11 +636,12 @@ export function CodeJar(
   return {
     updateOptions(newOptions: Partial<Options>) {
       Object.assign(options, newOptions)
+      editor.setAttribute('spellcheck', options.spellcheck ? 'true' : 'false')
     },
     updateCode(code: string, callOnUpdate: boolean = true) {
       editor.textContent = code
       doHighlight(editor)
-      callOnUpdate && onUpdate(code)
+      if (callOnUpdate) onUpdate(code)
     },
     onUpdate(callback: (code: string) => void) {
       onUpdate = callback
@@ -593,6 +657,8 @@ export function CodeJar(
       for (let [type, fn] of listeners) {
         editor.removeEventListener(type, fn)
       }
+      for (const timeout of timeouts) window.clearTimeout(timeout)
+      timeouts.clear()
     },
   }
 }

@@ -9,10 +9,6 @@ const config = getOxlintConfig(extend(
 				2,
 				2,
 			],
-			'@stylistic/object-curly-spacing': [
-				2,
-				'always',
-			],
 			'@stylistic/semi': [
 				2,
 				'never',
@@ -33,6 +29,7 @@ const config = getOxlintConfig(extend(
 					capIsNew: false,
 				},
 			],
+			'no-bitwise': 0,
 			'no-param-reassign': 0,
 			'no-sequences': 0,
 			'no-underscore-dangle': 0,
@@ -41,7 +38,23 @@ const config = getOxlintConfig(extend(
 			'prefer-const': 0,
 			'prefer-template': 0,
 			'require-unicode-regexp': 0,
+			'@stylistic/arrow-parens': [
+				2,
+				'always',
+			],
 			'@stylistic/indent-binary-ops': 0,
+			'@stylistic/list-style': [
+				2,
+				{
+					overrides: {
+						'{}': {
+							singleLine: {
+								spacing: 'always',
+							},
+						},
+					},
+				},
+			],
 			'@stylistic/max-len': 0,
 			'@stylistic/member-delimiter-style': [
 				2,
@@ -52,21 +65,36 @@ const config = getOxlintConfig(extend(
 				},
 			],
 			'@stylistic/no-extra-parens': 0,
+			'@stylistic/no-extra-semi': 0,
 			'@stylistic/one-var-declaration-per-line': 0,
+			'@stylistic/operator-linebreak': [
+				2,
+				'after',
+				{
+					overrides: {
+						'?': 'before',
+						':': 'before',
+					},
+				},
+			],
 			'regexp/no-useless-escape': 0,
 			'regexp/prefer-d': 0,
 			'regexp/prefer-regexp-exec': 0,
 			'unicorn/consistent-function-scoping': 0,
+			'unicorn/no-declarations-before-early-exit': 0,
 			'unicorn/no-immediate-mutation': 0,
 			'unicorn/no-lonely-if': 0,
 			'unicorn/no-negated-condition': 0,
 			'unicorn/no-unnecessary-parameters': 0,
 			'unicorn/no-unnecessary-splice': 0,
+			'unicorn/prefer-at': 0,
 			'unicorn/prefer-code-point': 0,
 			'unicorn/prefer-combined-guards': 0,
 			'unicorn/prefer-global-this': 0,
 			'unicorn/prefer-keyboard-event-key': 0,
 			'unicorn/prefer-simple-condition-first': 0,
+			'unicorn/prefer-single-object-destructuring': 0,
+			'unicorn/prefer-smaller-scope': 0,
 			'unicorn/prefer-string-replace-all': 0,
 			'unicorn/prefer-ternary': 0,
 			'@typescript-eslint/ban-ts-comment': 0,

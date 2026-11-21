@@ -227,7 +227,6 @@
 		"unicorn/prefer-optional-catch-binding": "error",
 		"unicorn/prefer-prototype-methods": "error",
 		"unicorn/prefer-reflect-apply": "error",
-		"unicorn/prefer-regexp-test": "error",
 		"unicorn/prefer-single-call": "error",
 		"unicorn/prefer-spread": "error",
 		"unicorn/prefer-string-raw": "error",
@@ -586,6 +585,7 @@
 						"capIsNew": false
 					}
 				],
+				"no-bitwise": "off",
 				"no-param-reassign": "off",
 				"no-sequences": "off",
 				"no-underscore-dangle": "off",
@@ -598,6 +598,7 @@
 				"unicorn/no-immediate-mutation": "off",
 				"unicorn/no-lonely-if": "off",
 				"unicorn/no-negated-condition": "off",
+				"unicorn/prefer-at": "off",
 				"unicorn/prefer-code-point": "off",
 				"unicorn/prefer-global-this": "off",
 				"unicorn/prefer-keyboard-event-key": "off",
@@ -632,6 +633,7 @@
 		}
 	],
 	"options": {
+		"denyWarnings": true,
 		"reportUnusedDisableDirectives": "warn",
 		"respectEslintDisableDirectives": false
 	}

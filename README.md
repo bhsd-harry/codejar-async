@@ -10,7 +10,7 @@ highlighting support.
 
 ## Features
 
-- Lightweight (**2.6 kB** only)
+- Lightweight (**3 kB** only)
 - No dependencies
 - Preserves indentation on a new line
 - Adds closing brackets, quotes
