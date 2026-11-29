@@ -32,6 +32,7 @@ export function CodeJar(editor, highlight, opt = {}) {
     editor.style.overflowY = 'auto';
     editor.style.whiteSpace = 'pre-wrap';
     let running;
+    let destroyed = false;
     /**
      * Execute the highlight
      * @description
@@ -41,17 +42,28 @@ export function CodeJar(editor, highlight, opt = {}) {
      */
     async function print() {
         const text = toString();
-        const html = await highlight(editor);
-        if (toString() === text) {
-            running = false;
-            const pos = save();
-            editor.innerHTML = html;
-            onHighlight(editor);
-            restore(pos);
-            recordHistory();
+        let html;
+        try {
+            html = await highlight(editor);
+        }
+        catch (e) {
+            console.error(e);
             return;
         }
-        return print(); // eslint-disable-line unicorn/no-useless-recursion
+        finally {
+            running = false;
+        }
+        if (destroyed) {
+            return;
+        }
+        else if (toString() !== text) {
+            return print(); // eslint-disable-line unicorn/no-useless-recursion
+        }
+        const pos = save();
+        editor.innerHTML = html;
+        onHighlight(editor);
+        restore(pos);
+        recordHistory();
     }
     /**
      * Submit a new text to be highlighted
@@ -369,7 +381,7 @@ export function CodeJar(editor, highlight, opt = {}) {
         // A selection ending at the very start of a line doesn't include it.
         if (to > from && code[to - 1] === '\n')
             to--;
-        const blockStart = code.lastIndexOf('\n', from - 1) + 1;
+        const blockStart = from === 0 ? 0 : code.lastIndexOf('\n', from - 1) + 1;
         let blockEnd = code.indexOf('\n', to);
         if (blockEnd < 0)
             blockEnd = code.length;
@@ -582,6 +594,7 @@ export function CodeJar(editor, highlight, opt = {}) {
         restore,
         recordHistory,
         destroy() {
+            destroyed = true;
             for (let [type, fn] of listeners) {
                 editor.removeEventListener(type, fn);
             }

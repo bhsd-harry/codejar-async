@@ -69,6 +69,7 @@ export function CodeJar(
   editor.style.whiteSpace = 'pre-wrap'
 
   let running: boolean
+  let destroyed = false
 
   /**
    * Execute the highlight
@@ -79,17 +80,25 @@ export function CodeJar(
    */
   async function print(): Promise<void> {
     const text = toString()
-    const html = await highlight(editor)
-    if (toString() === text) {
-      running = false
-      const pos = save()
-      editor.innerHTML = html
-      onHighlight(editor)
-      restore(pos)
-      recordHistory()
+    let html: string
+    try {
+      html = await highlight(editor)
+    } catch (e) {
+      console.error(e)
       return
+    } finally {
+      running = false
     }
-    return print() // eslint-disable-line unicorn/no-useless-recursion
+    if (destroyed) {
+      return
+    } else if (toString() !== text) {
+      return print() // eslint-disable-line unicorn/no-useless-recursion
+    }
+    const pos = save()
+    editor.innerHTML = html
+    onHighlight(editor)
+    restore(pos)
+    recordHistory()
   }
 
   /**
@@ -426,7 +435,7 @@ export function CodeJar(
     // A selection ending at the very start of a line doesn't include it.
     if (to > from && code[to - 1] === '\n') to--
 
-    const blockStart = code.lastIndexOf('\n', from - 1) + 1
+    const blockStart = from === 0 ? 0 : code.lastIndexOf('\n', from - 1) + 1
     let blockEnd = code.indexOf('\n', to)
     if (blockEnd < 0) blockEnd = code.length
 
@@ -654,6 +663,7 @@ export function CodeJar(
     restore,
     recordHistory,
     destroy() {
+      destroyed = true
       for (let [type, fn] of listeners) {
         editor.removeEventListener(type, fn)
       }
