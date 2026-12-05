@@ -1,6 +1,7 @@
-import {browser, extend, getOxlintConfig} from '@bhsd/code-standard';
+import {browser, reDoS, extend, getOxlintConfig} from '@bhsd/code-standard';
 
 const config = getOxlintConfig(extend(
+	...reDoS,
 	browser,
 	{
 		files: ['**/*.ts'],
