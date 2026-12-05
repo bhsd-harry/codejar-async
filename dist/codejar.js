@@ -60,6 +60,15 @@ export function CodeJar(editor, highlight, opt = {}) {
             return print(); // eslint-disable-line unicorn/no-useless-recursion
         }
         const pos = save();
+        if (editor.lastChild?.nodeName === 'BR') {
+            if (isLegacy) {
+                html += '\n';
+                sentinel = true;
+            }
+            else {
+                html += '<br>';
+            }
+        }
         editor.innerHTML = html;
         onHighlight(editor);
         restore(pos);
@@ -183,7 +192,6 @@ export function CodeJar(editor, highlight, opt = {}) {
         return range.toString().length;
     }
     function restore(position) {
-        var _a, _b;
         const pos = { ...position };
         const s = getSelection();
         let startNode, startOffset = 0;
@@ -241,14 +249,14 @@ export function CodeJar(editor, highlight, opt = {}) {
             const startEl = uneditable(startNode);
             if (startEl) {
                 const node = document.createTextNode('');
-                (_a = startEl.parentNode) === null || _a === void 0 ? void 0 : _a.insertBefore(node, startEl);
+                startEl.parentNode?.insertBefore(node, startEl);
                 startNode = node;
                 startOffset = 0;
             }
             const endEl = uneditable(endNode);
             if (endEl) {
                 const node = document.createTextNode('');
-                (_b = endEl.parentNode) === null || _b === void 0 ? void 0 : _b.insertBefore(node, endEl);
+                endEl.parentNode?.insertBefore(node, endEl);
                 endNode = node;
                 endOffset = 0;
             }
@@ -340,7 +348,6 @@ export function CodeJar(editor, highlight, opt = {}) {
         sentinel = false;
     }
     function handleSelfClosingCharacters(event) {
-        var _a;
         const open = options.autoclose.open;
         const close = options.autoclose.close;
         // Leave shortcuts like Ctrl+[ alone. Ctrl+Alt is AltGr on Windows,
@@ -351,7 +358,7 @@ export function CodeJar(editor, highlight, opt = {}) {
             preventDefault(event);
             const pos = save();
             const wrapText = pos.start == pos.end ? '' : getSelection().toString();
-            const text = event.key + wrapText + ((_a = close[open.indexOf(event.key)]) !== null && _a !== void 0 ? _a : '');
+            const text = event.key + wrapText + (close[open.indexOf(event.key)] ?? '');
             insert(text);
             pos.start++;
             pos.end++;
@@ -461,7 +468,7 @@ export function CodeJar(editor, highlight, opt = {}) {
                 lastRecord.pos.end === pos.end)
                 return;
         }
-        if ((lastRecord === null || lastRecord === void 0 ? void 0 : lastRecord.text) !== text)
+        if (lastRecord?.text !== text)
             at++;
         history[at] = { text, html, pos };
         history.splice(at + 1);
@@ -472,11 +479,10 @@ export function CodeJar(editor, highlight, opt = {}) {
         }
     }
     function handlePaste(event) {
-        var _a;
         if (event.defaultPrevented)
             return;
         preventDefault(event);
-        const originalEvent = (_a = event.originalEvent) !== null && _a !== void 0 ? _a : event;
+        const originalEvent = event.originalEvent ?? event;
         const text = originalEvent.clipboardData
             .getData('text/plain')
             .replace(/\r\n?/g, '\n');
@@ -484,13 +490,12 @@ export function CodeJar(editor, highlight, opt = {}) {
         doHighlight(editor);
     }
     function handleCut(event) {
-        var _a;
         if (event.defaultPrevented)
             return;
         const selection = getSelection();
         if (selection.isCollapsed)
             return; // nothing to cut
-        const originalEvent = (_a = event.originalEvent) !== null && _a !== void 0 ? _a : event;
+        const originalEvent = event.originalEvent ?? event;
         originalEvent.clipboardData.setData('text/plain', selection.toString());
         document.execCommand('delete');
         doHighlight(editor);

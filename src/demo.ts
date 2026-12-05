@@ -11,7 +11,7 @@ Object.assign(globalThis, {CodeJar});
   const config: ConfigData = await (await fetch('/wikiparser-node/config/default.json')).json()
   wikiparse.setConfig(config)
 
-  const jar = (await wikiparse.codejar)!(document.querySelector('textarea')!, false, true)
+  const jar = (await wikiparse.codejar)!(document.querySelector('textarea')!)
   Object.assign(globalThis, {jar})
 
   jar.updateCode(localStorage.getItem('code')!)

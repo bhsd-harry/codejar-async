@@ -95,6 +95,14 @@ export function CodeJar(
       return print() // eslint-disable-line unicorn/no-useless-recursion
     }
     const pos = save()
+    if (editor.lastChild?.nodeName === 'BR') {
+      if (isLegacy) {
+        html += '\n'
+        sentinel = true
+      } else {
+        html += '<br>'
+      }
+    }
     editor.innerHTML = html
     onHighlight(editor)
     restore(pos)
