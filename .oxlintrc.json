@@ -520,7 +520,6 @@
 						"builtinGlobals": true
 					}
 				],
-				"no-unused-private-class-members": "off",
 				"no-use-before-define": [
 					"error",
 					{
