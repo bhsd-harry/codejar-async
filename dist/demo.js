@@ -7,8 +7,4 @@ Object.assign(globalThis, { CodeJar });
     wikiparse.setConfig(config);
     const jar = (await wikiparse.codejar)(document.querySelector('textarea'));
     Object.assign(globalThis, { jar });
-    jar.updateCode(localStorage.getItem('code'));
-    jar.onUpdate((code) => {
-        localStorage.setItem('code', code);
-    });
 })();

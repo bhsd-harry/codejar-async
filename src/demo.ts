@@ -13,9 +13,4 @@ Object.assign(globalThis, {CodeJar});
 
   const jar = (await wikiparse.codejar)!(document.querySelector('textarea')!)
   Object.assign(globalThis, {jar})
-
-  jar.updateCode(localStorage.getItem('code')!)
-  jar.onUpdate((code: string) => {
-    localStorage.setItem('code', code)
-  })
 })()

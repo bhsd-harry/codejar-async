@@ -1,12 +1,12 @@
-<p align="center"><a href="https://medv.io/codejar/">
-<img src="https://medv.io/assets/codejar.svg" width="72" alt="CodeJar">
+<p align="center"><a href="https://antonmedv.github.io/codejar/">
+<img src="https://antonmedv.github.io/codejar/logo.svg" width="72" alt="CodeJar">
 </a></p>
 <h3 align="center">CodeJar – an embeddable code editor for the browser</h3>
 
 [![npm version](https://badge.fury.io/js/codejar-async.svg)](https://www.npmjs.com/package/codejar-async)
 
-**CodeJar-Async** is a fork of [CodeJar](https://medv.io/codejar/) with async
-highlighting support.
+**CodeJar-Async** is a fork of [CodeJar](https://antonmedv.github.io/codejar/)
+with async highlighting support.
 
 ## Features
 
